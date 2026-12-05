@@ -21,4 +21,6 @@ app.clientside_callback(
     Output("theme-applied", "data"),
     Input("theme", "value"),
 )
+# Dash's page template has no lang; screen readers pick their voice from it.
+app.index_string = app.index_string.replace("<html>", '<html lang="en">', 1)
 server = app.server

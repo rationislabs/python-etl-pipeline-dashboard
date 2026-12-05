@@ -20,6 +20,14 @@ def test_server_serves_index_and_layout(app_module):
     assert client.get("/_dash-layout").status_code == 200
 
 
+def test_page_names_its_language_and_labels_the_theme_switch(app_module):
+    """Screen readers pick a voice from <html lang>, and announce the Light/Dark radios as a
+    named group rather than two bare options."""
+    client = app_module.server.test_client()
+    assert '<html lang="en">' in client.get("/").get_data(as_text=True)
+    assert '"aria-label":"Colour theme"' in client.get("/_dash-layout").get_data(as_text=True)
+
+
 def test_pages_registered(app_module):
     import dash
 

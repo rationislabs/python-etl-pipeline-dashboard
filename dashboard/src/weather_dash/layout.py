@@ -51,15 +51,19 @@ def shell() -> html.Div:
                             for p in pages
                         ]
                     ),
-                    dcc.RadioItems(
-                        id="theme",
-                        value="light",
-                        inline=True,
-                        className="theme-toggle",
-                        options=[
-                            {"label": "Light", "value": "light"},
-                            {"label": "Dark", "value": "dark"},
-                        ],
+                    html.Div(
+                        dcc.RadioItems(
+                            id="theme",
+                            value="light",
+                            inline=True,
+                            className="theme-toggle",
+                            options=[
+                                {"label": "Light", "value": "light"},
+                                {"label": "Dark", "value": "dark"},
+                            ],
+                        ),
+                        role="radiogroup",
+                        **{"aria-label": "Colour theme"},
                     ),
                 ],
             ),
