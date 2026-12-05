@@ -1,7 +1,12 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ jobs:
           java-version: "17"
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
-      - run: uv run pytest --cov=weather_etl --cov=weather_dash --cov-report=term-missing
+      - run: uv run pytest --cov=weather_etl --cov=weather_dash --cov-report=term-missing --cov-fail-under=95 # 99 % today
       - run: |
           uv export --frozen --no-emit-project --no-emit-workspace -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit==2.10.1 --disable-pip -r "$RUNNER_TEMP/requirements.txt"
