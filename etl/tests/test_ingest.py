@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, date, datetime
 
+import pytest
 from weather_etl.config import City
 from weather_etl.ingest import (
     ingest_city_year,
@@ -154,3 +155,24 @@ def test_ingest_recent_never_reaches_before_jan_1(lake, fake_client):
     upsert_ingest_log(lake, [row])
     ingest_recent(city, lake, fake_client, date(2024, 1, 20))
     assert fake_client.calls == [(1, 2, date(2024, 1, 1), date(2024, 1, 19))]
+
+
+def test_failed_recent_fetch_leaves_the_marker_and_landing_alone(lake):
+    """The log row's fetched_at is the "fetched through" marker: a fetch that fails must not
+    move it, or the next run would skip the gap the failure left."""
+    city = City(id="x", name="X", country="X", lat=1, lon=2, tz="UTC", climate="arid")
+    last = datetime(2024, 5, 1, 6, tzinfo=UTC)
+    upsert_ingest_log(
+        lake,
+        [{"city_id": "x", "year": 2024, "status": "partial", "rows": 2900, "fetched_at": last}],
+    )
+
+    class Down:
+        def fetch_hourly(self, *_):
+            raise RuntimeError("quota exceeded")
+
+    before = sorted(lake.rglob("*"))
+    with pytest.raises(RuntimeError, match="quota"):
+        ingest_recent(city, lake, Down(), date(2024, 6, 10))
+    assert read_ingest_log(lake).iloc[0]["fetched_at"] == last
+    assert sorted(lake.rglob("*")) == before
