@@ -23,6 +23,19 @@ def default_cities(cities: pd.DataFrame, with_data: set[str] | None = None) -> l
     return picks
 
 
+def chart(graph_id: str, label: str, **kw) -> html.Div:
+    """A Plotly graph inside a named figure: screen readers get the name, not an unlabeled SVG."""
+    return html.Div(
+        dcc.Graph(id=graph_id, config={"displaylogo": False}, **kw),
+        role="figure",
+        **{"aria-label": label},
+    )
+
+
+def labelled(text: str, control) -> html.Label:
+    return html.Label(className="filter", children=[html.Span(text), control])
+
+
 def shell() -> html.Div:
     cities = data.get_cities()
     trends = data.get_lakehouse().table("gold", "trend_city")

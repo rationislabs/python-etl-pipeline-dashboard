@@ -1,7 +1,8 @@
 import dash
-from dash import Input, Output, callback, dcc, html
+from dash import Input, Output, callback, html
 
 from weather_dash import data, figures
+from weather_dash.layout import chart
 
 
 def layout(**_):
@@ -13,7 +14,11 @@ def layout(**_):
                 className="lede",
             ),
             html.Div(id="ov-kpis", className="kpis"),
-            dcc.Graph(id="ov-map", style={"height": "560px"}, config={"displaylogo": False}),
+            chart(
+                "ov-map",
+                "Map of each city's latest complete-year temperature anomaly against its baseline",
+                style={"height": "560px"},
+            ),
         ]
     )
 

@@ -2,7 +2,7 @@ import dash
 from dash import Input, Output, callback, dcc, html
 
 from weather_dash import data, figures
-from weather_dash.layout import default_cities
+from weather_dash.layout import chart, default_cities, labelled
 
 
 def layout(**_):
@@ -19,22 +19,36 @@ def layout(**_):
             html.Div(
                 className="controls",
                 children=[
-                    dcc.Dropdown(
-                        id="se-city",
-                        clearable=False,
-                        value=picks[0] if picks else None,
-                        options=[{"label": r.name, "value": r.id} for r in cities.itertuples()],
+                    labelled(
+                        "City",
+                        dcc.Dropdown(
+                            id="se-city",
+                            clearable=False,
+                            value=picks[0] if picks else None,
+                            options=[{"label": r.name, "value": r.id} for r in cities.itertuples()],
+                        ),
                     ),
-                    dcc.Dropdown(
-                        id="se-year",
-                        clearable=False,
-                        value=years[0] if years else None,
-                        options=[{"label": str(y), "value": y} for y in years],
+                    labelled(
+                        "Year",
+                        dcc.Dropdown(
+                            id="se-year",
+                            clearable=False,
+                            value=years[0] if years else None,
+                            options=[{"label": str(y), "value": y} for y in years],
+                        ),
                     ),
                 ],
             ),
-            dcc.Graph(id="se-band", style={"height": "480px"}, config={"displaylogo": False}),
-            dcc.Graph(id="se-heat", style={"height": "420px"}, config={"displaylogo": False}),
+            chart(
+                "se-band",
+                "Daily temperature of the chosen year against the city's typical range for each day",
+                style={"height": "480px"},
+            ),
+            chart(
+                "se-heat",
+                "Heatmap of the chosen city's monthly temperature anomaly, month by year",
+                style={"height": "420px"},
+            ),
         ]
     )
 

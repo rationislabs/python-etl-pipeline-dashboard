@@ -5,6 +5,7 @@ import pandas as pd
 from dash import Input, Output, callback, dcc, html
 
 from weather_dash import data, figures
+from weather_dash.layout import chart
 
 
 def layout(**_):
@@ -16,8 +17,12 @@ def layout(**_):
                 className="lede",
             ),
             dcc.Interval(id="pl-tick", interval=30_000),
-            dcc.Graph(id="pl-grid", style={"height": "560px"}, config={"displaylogo": False}),
-            dcc.Graph(id="pl-dq", config={"displaylogo": False}),
+            chart(
+                "pl-grid",
+                "Backfill progress grid: load status of each city and year",
+                style={"height": "560px"},
+            ),
+            chart("pl-dq", "Data-quality check results per table"),
             html.Div(id="pl-stats"),
         ]
     )

@@ -2,7 +2,7 @@ import dash
 from dash import Input, Output, callback, dcc, html
 
 from weather_dash import data, figures
-from weather_dash.layout import default_cities
+from weather_dash.layout import chart, default_cities, labelled
 
 
 def layout(**_):
@@ -16,19 +16,30 @@ def layout(**_):
                 "of daily temperatures has shifted by decade.",
                 className="lede",
             ),
-            dcc.Graph(id="ex-fig", style={"height": "760px"}, config={"displaylogo": False}),
+            chart(
+                "ex-fig",
+                "Days per year beyond each city's own baseline percentiles",
+                style={"height": "760px"},
+            ),
             html.Div(
                 className="controls",
                 children=[
-                    dcc.Dropdown(
-                        id="ex-city",
-                        clearable=False,
-                        value=picks[0] if picks else None,
-                        options=[{"label": r.name, "value": r.id} for r in cities.itertuples()],
+                    labelled(
+                        "City",
+                        dcc.Dropdown(
+                            id="ex-city",
+                            clearable=False,
+                            value=picks[0] if picks else None,
+                            options=[{"label": r.name, "value": r.id} for r in cities.itertuples()],
+                        ),
                     ),
                 ],
             ),
-            dcc.Graph(id="ex-ridge", style={"height": "520px"}, config={"displaylogo": False}),
+            chart(
+                "ex-ridge",
+                "Distribution of daily temperatures per decade for the chosen city",
+                style={"height": "520px"},
+            ),
         ]
     )
 

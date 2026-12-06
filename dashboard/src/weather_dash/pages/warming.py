@@ -1,7 +1,8 @@
 import dash
-from dash import Input, Output, callback, dcc, html
+from dash import Input, Output, callback, html
 
 from weather_dash import data, figures
+from weather_dash.layout import chart
 
 
 def layout(**_):
@@ -13,7 +14,11 @@ def layout(**_):
                 "the same year axis. Line color = climate zone, dash = city.",
                 className="lede",
             ),
-            dcc.Graph(id="wm-fig", style={"height": "760px"}, config={"displaylogo": False}),
+            chart(
+                "wm-fig",
+                "Annual mean temperature anomaly per city with linear trends, and warming stripes per city",
+                style={"height": "760px"},
+            ),
         ]
     )
 

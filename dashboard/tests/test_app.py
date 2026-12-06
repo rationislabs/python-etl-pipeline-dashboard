@@ -114,3 +114,31 @@ def test_callbacks_survive_values_the_layout_never_offers(app_module, gold_lake)
     assert ext is not None and ridge is not None
     band, heat = seasonality.render("light", "atlantis", None)
     assert band is not None and heat is not None
+
+
+def _walk(node):
+    yield node
+    kids = getattr(node, "children", None)
+    for k in kids if isinstance(kids, list) else [kids]:
+        if k is not None and not isinstance(k, str):
+            yield from _walk(k)
+
+
+def test_every_chart_is_a_named_figure_and_every_page_dropdown_has_a_label(app_module):
+    """A screen reader meets each Plotly chart as a figure with a name saying what it shows,
+    and each page-level dropdown inside a <label> with visible text, like the shared filters."""
+    from dash import dcc, html
+
+    for page in pages():
+        tree = list(_walk(page.layout()))
+        graphs = [n for n in tree if isinstance(n, dcc.Graph)]
+        figures = [n for n in tree if getattr(n, "role", None) == "figure"]
+        assert graphs and len(figures) == len(graphs), page.__name__
+        for fig in figures:
+            assert len(getattr(fig, "aria-label", "")) > 20, page.__name__
+            assert isinstance(fig.children, dcc.Graph)
+        for label in [n for n in tree if isinstance(n, html.Label)]:
+            assert isinstance(label.children[0], html.Span) and label.children[0].children
+        labelled = {id(c) for n in tree if isinstance(n, html.Label) for c in n.children}
+        for dd in [n for n in tree if isinstance(n, dcc.Dropdown)]:
+            assert id(dd) in labelled, f"{page.__name__}: {dd.id}"
