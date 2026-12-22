@@ -64,3 +64,16 @@ def test_get_cities_honours_demo(lake_env, monkeypatch):
     monkeypatch.setenv("DEMO", "1")
     data.get_cities.cache_clear()
     assert list(data.get_cities().id) == ["singapore", "vienna"]
+
+
+def test_recent_air_quality_keeps_the_last_days_sorted(lake_env):
+    lake = data.Lakehouse(lake_env)
+    assert data.recent_air_quality(lake).empty
+    ts = pd.date_range("2026-11-01", periods=40 * 24, freq="h", tz="UTC")
+    write_deltalake(
+        str(lake_env / "silver" / "air_quality_hourly"),
+        pd.DataFrame({"city_id": "vienna", "ts_utc": ts[::-1], "european_aqi": 30.0}),
+    )
+    aq = data.recent_air_quality(lake, days=30)
+    assert len(aq) == 30 * 24 and aq["ts_utc"].is_monotonic_increasing
+    assert aq["ts_utc"].min() == ts[-1] - pd.Timedelta(hours=30 * 24 - 1)

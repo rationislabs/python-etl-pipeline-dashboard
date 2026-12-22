@@ -1,11 +1,12 @@
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
 import respx
 from weather_etl.openmeteo import (
+    AIR_QUALITY_VARS,
     HOURLY_VARS,
     ArchiveClient,
     OpenMeteoError,
@@ -14,11 +15,16 @@ from weather_etl.openmeteo import (
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "archive_vienna_2023-01-01_02.json"
+AQ_FIXTURE = Path(__file__).parent / "fixtures" / "air_quality_vienna_2026-12-20.json"
 D1, D2 = date(2023, 1, 1), date(2023, 1, 2)
 
 
 def route():
     return respx.get(host="archive-api.open-meteo.com", path="/v1/archive")
+
+
+def aq_route():
+    return respx.get(host="air-quality-api.open-meteo.com", path="/v1/air-quality")
 
 
 def limit(reason: str) -> httpx.Response:
@@ -155,3 +161,30 @@ def test_the_client_closes_the_http_client_it_made():
     with ArchiveClient() as c:
         http = c._http
     assert http.is_closed
+
+
+@respx.mock
+def test_fetch_air_quality_sends_expected_params_and_charges_the_budget(sleeps):
+    budget = RecordingBudget()
+    r = aq_route().mock(return_value=httpx.Response(200, text=AQ_FIXTURE.read_text()))
+    d = date(2026, 12, 20)
+    with ArchiveClient(budget=budget, sleep=sleeps.append) as c:
+        res = c.fetch_air_quality(48.21, 16.37, d - timedelta(days=13), d)
+    params = r.calls.last.request.url.params
+    assert params["hourly"].split(",") == list(AIR_QUALITY_VARS)
+    assert params["timezone"] == "UTC" and "models" not in params
+    assert params["start_date"] == "2026-12-07" and params["end_date"] == "2026-12-20"
+    assert json.loads(res.payload)["hourly"]["european_aqi"][0] == 44
+    assert res.weight == 1.0 and budget.weights == [1.0]  # 5 variables x 14 days
+
+
+@respx.mock
+def test_air_quality_shares_the_quota_handling(client, sleeps):
+    r = aq_route()
+    r.side_effect = [
+        limit("Minutely API request limit exceeded."),
+        limit("Daily API request limit exceeded. Please try again tomorrow."),
+    ]
+    with pytest.raises(QuotaExceeded) as exc:
+        client.fetch_air_quality(48.21, 16.37, D1, D2)
+    assert exc.value.scope == "day" and sleeps == [20.0]

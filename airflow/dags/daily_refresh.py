@@ -1,4 +1,5 @@
-"""Daily: re-fetch the trailing 14 days (revisions overwrite via MERGE), close last year, refine."""
+"""Daily: re-fetch the trailing 14 days of weather and air quality (revisions overwrite via MERGE),
+close last year, refine."""
 
 from datetime import timedelta
 
@@ -15,7 +16,7 @@ from weather_etl import pipeline
     catchup=False,
     max_active_runs=1,
     tags=["weather"],
-    doc_md="Trailing 14-day refresh per city, previous-year completion, then refine.",
+    doc_md="Trailing 14-day weather and air-quality refresh per city, previous-year completion, then refine.",
 )
 def daily_refresh():
     @task.short_circuit
@@ -34,6 +35,10 @@ def daily_refresh():
     def ingest_recent() -> int:
         return weather_tasks.ingest_recent()
 
+    @task(pool="open_meteo", retries=3, retry_delay=timedelta(minutes=5))
+    def ingest_air_quality() -> int:
+        return weather_tasks.ingest_air_quality()
+
     @task(pool="spark_jobs", trigger_rule="all_done")
     def refine() -> dict:
         return pipeline.refine()
@@ -41,9 +46,11 @@ def daily_refresh():
     started = backfill_started()
     plan = plan_previous_year()
     recent = ingest_recent()
+    air = ingest_air_quality()
     started >> plan
     started >> recent
-    [ingest.expand_kwargs(plan), recent] >> refine()
+    started >> air
+    [ingest.expand_kwargs(plan), recent, air] >> refine()
 
 
 daily_refresh()

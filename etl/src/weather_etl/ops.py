@@ -84,7 +84,11 @@ def write_pipeline_stats(spark, root: Path) -> None:
 
     from weather_etl.gold import GOLD_TABLES
 
-    targets = [("bronze", "weather_raw", "fetched_at"), ("silver", "weather_hourly", "ts_utc")]
+    targets = [
+        ("bronze", "weather_raw", "fetched_at"),
+        ("silver", "weather_hourly", "ts_utc"),
+        ("silver", "air_quality_hourly", "ts_utc"),
+    ]
     targets += [("gold", name, None) for name in GOLD_TABLES]
     now = datetime.now(UTC)
     rows = []

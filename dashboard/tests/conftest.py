@@ -184,6 +184,27 @@ def gold_lake(lake_env):
     now = datetime(2026, 9, 27, tzinfo=UTC)
     _write(
         lake,
+        "silver",
+        "air_quality_hourly",
+        pd.DataFrame(
+            [
+                {
+                    "city_id": c,
+                    "ts_utc": now + timedelta(hours=h),
+                    "pm2_5": 8.0,
+                    "pm10": 12.0,
+                    "nitrogen_dioxide": 25.0,
+                    "ozone": 50.0,
+                    "european_aqi": 35.0,
+                    "fetched_at": now,
+                }
+                for c in ids
+                for h in range(48)
+            ]
+        ),
+    )
+    _write(
+        lake,
         "ops",
         "ingest_log",
         pd.DataFrame(

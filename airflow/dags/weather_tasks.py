@@ -25,3 +25,10 @@ def ingest_recent() -> int:
         return pipeline.ingest_recent_all()
     except QuotaExceeded as e:
         raise _reschedule(e) from e
+
+
+def ingest_air_quality() -> int:
+    try:
+        return pipeline.ingest_air_quality_all()
+    except QuotaExceeded as e:
+        raise _reschedule(e) from e

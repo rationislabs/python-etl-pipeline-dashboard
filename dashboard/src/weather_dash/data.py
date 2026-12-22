@@ -93,6 +93,18 @@ def empty_message(lake: Lakehouse, cities: pd.DataFrame) -> str:
     return f"Backfill in progress: {pct:.0f}% complete"
 
 
+AIR_QUALITY_DAYS = 30
+
+
+def recent_air_quality(lake: Lakehouse, days: int = AIR_QUALITY_DAYS) -> pd.DataFrame:
+    """The last `days` of silver.air_quality_hourly (counted back from its newest hour), sorted."""
+    aq = lake.table("silver", "air_quality_hourly")
+    if aq.empty:
+        return aq
+    recent = aq[aq["ts_utc"] > aq["ts_utc"].max() - pd.Timedelta(days=days)]
+    return recent.sort_values(["city_id", "ts_utc"], ignore_index=True)
+
+
 ALL_YEARS = (0, 9999)
 
 

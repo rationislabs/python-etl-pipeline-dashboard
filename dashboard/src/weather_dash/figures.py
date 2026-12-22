@@ -8,10 +8,12 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from weather_dash.theme import (
+    AQI_BANDS,
     BLUE_RAMP,
     CHROME,
     SERIES,
     STATUS,
+    aqi_band,
     diverging,
     rgba,
     series_style,
@@ -462,5 +464,105 @@ def dq_history(dq, mode, message="No data-quality results yet"):
         template=template(mode),
         title="Data-quality checks per run",
         height=max(320, 22 * d["label"].nunique() + 140),
+    )
+    return fig
+
+
+POLLUTANTS = (
+    ("pm2_5", "PM2.5"),
+    ("pm10", "PM10"),
+    ("nitrogen_dioxide", "NO₂"),
+    ("ozone", "O₃"),
+)
+
+
+def air_quality_kpis(aq, cities, city_ids) -> list[dict]:
+    """Latest European AQI per selected city, with its band."""
+    rated = aq.dropna(subset=["european_aqi"])
+    kpis = []
+    for cid in list(city_ids or [])[:MAX_SERIES]:
+        d = rated[rated["city_id"] == cid]
+        if d.empty:
+            continue
+        last = d.loc[d["ts_utc"].idxmax()]
+        band, color = aqi_band(last["european_aqi"])
+        kpis.append(
+            {
+                "label": _name(cities, cid),
+                "value": f"{last['european_aqi']:.0f}",
+                "detail": f"{band} · {last['ts_utc']:%-d %b %H:%M} UTC",
+                "color": color,
+            }
+        )
+    return kpis
+
+
+def air_quality_figure(aq, cities, city_ids, mode, message="No data yet"):
+    """One panel per city: hourly European AQI over the EAQI bands."""
+    ids = [c for c in list(city_ids or [])[:MAX_SERIES] if c in set(aq["city_id"])]
+    if not ids:
+        return empty_figure(message, mode)
+    fig = make_subplots(
+        rows=len(ids),
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.3 / len(ids),
+        subplot_titles=[_name(cities, c) for c in ids],
+    )
+    top = max(100.0, float(aq["european_aqi"].max(skipna=True) or 0) * 1.05)
+    for row, cid in enumerate(ids, start=1):
+        d = aq[aq["city_id"] == cid]
+        bands = [aqi_band(v)[0] if pd.notna(v) else "–" for v in d["european_aqi"]]
+        fig.add_trace(
+            go.Scatter(
+                x=d["ts_utc"],
+                y=d["european_aqi"],
+                customdata=np.array(bands, dtype=object)[:, None],
+                mode="lines",
+                name=_name(cities, cid),
+                showlegend=False,
+                line=dict(color=CHROME[mode]["ink"], width=1.5),
+                hovertemplate="%{x|%-d %b %H:%M} UTC: %{y:.0f} (%{customdata[0]})<extra></extra>",
+            ),
+            row=row,
+            col=1,
+        )
+        lower = 0  # bands after the trace: plotly skips shapes on a subplot with no data yet
+        for upper, _, color in AQI_BANDS:
+            fig.add_hrect(
+                y0=lower, y1=min(upper, top), fillcolor=color, opacity=0.18,
+                line_width=0, layer="below", row=row, col=1,
+            )  # fmt: skip
+            lower = upper
+        fig.update_yaxes(range=[0, top], title_text="EAQI", row=row, col=1)
+    fig.update_layout(
+        template=template(mode),
+        title="European Air Quality Index, hourly",
+        height=120 + 200 * len(ids),
+    )
+    return fig
+
+
+def pollutants_figure(aq, cities, city_id, mode, message="No data yet"):
+    d = aq[aq["city_id"] == city_id]
+    if d.empty:
+        return empty_figure(message, mode)
+    fig = go.Figure(
+        [
+            go.Scatter(
+                x=d["ts_utc"],
+                y=d[col],
+                mode="lines",
+                name=label,
+                line=dict(color=SERIES[mode][i], width=1.5),
+                hovertemplate=f"{label} %{{x|%-d %b %H:%M}} UTC: %{{y:.1f}} µg/m³<extra></extra>",
+            )
+            for i, (col, label) in enumerate(POLLUTANTS)
+        ]
+    )
+    fig.update_layout(
+        template=template(mode),
+        title=f"{_name(cities, city_id)}: pollutants, hourly",
+        yaxis_title="µg/m³",
     )
     return fig

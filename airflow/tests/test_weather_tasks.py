@@ -28,6 +28,15 @@ def test_recent_hourly_quota_becomes_reschedule(monkeypatch):
         weather_tasks.ingest_recent()
 
 
+def test_air_quality_quota_becomes_reschedule(monkeypatch):
+    def boom():
+        raise QuotaExceeded("minute")
+
+    monkeypatch.setattr(pipeline, "ingest_air_quality_all", boom)
+    with pytest.raises(AirflowRescheduleException):
+        weather_tasks.ingest_air_quality()
+
+
 def test_success_passes_through(monkeypatch):
     monkeypatch.setattr(
         pipeline, "ingest_one", lambda city_id, year: {"city_id": city_id, "year": year}

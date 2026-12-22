@@ -2,7 +2,7 @@
 
 A local, Docker-only data platform for 45+ years of hourly ERA5 weather in 20 cities:
 
-- **Airflow 3** orchestrates quota-aware ingestion from the Open-Meteo archive.
+- **Airflow 3** orchestrates quota-aware ingestion from the Open-Meteo archive, plus hourly air quality (CAMS) for the same cities.
 - **PySpark 4 on a standalone cluster** refines the data through **bronze → silver → gold Delta Lake** tables, with data-quality gates.
 - A **Dash** app presents climate analytics and pipeline health.
 
@@ -81,6 +81,7 @@ The full backfill covers 20 cities × 1980 → today, about 940 city-years, abou
 | `gold.trend_city` | city | OLS slope °C/decade, R² |
 | `gold.extremes_annual` | city × year | hot days, cold nights, heavy-rain days vs the city's own percentiles |
 | `gold.distribution_decade` | city × decade × 0.5 °C | ridgeline input |
+| `silver.air_quality_hourly` | city × UTC hour | PM2.5, PM10, NO₂, O₃ (µg/m³) and the European AQI; trailing 14 days fetched with every run, MERGEd by delta-rs at ingest (no bronze, no Spark) |
 | `ops.ingest_log` / `dq_results` / `pipeline_stats` | | progress, check history, row counts and freshness |
 
 Data-quality checks are plain PySpark:
@@ -113,11 +114,12 @@ The first Spark run downloads the Delta Lake jars via Ivy; after that the tests 
 - ERA5 is a ~25 km reanalysis grid. A "city" is the grid cell nearest its coordinates.
 - The most recent days are preliminary, and ERA5 revises them for several days.
 - The backfill speed is bound by the free API quota, not by Spark.
+- Air quality has no history backfill: it starts with the 14 days before the first run and grows from there. CAMS uses its 11 km European model where it covers a city and the ~45 km global one elsewhere.
 - Day-of-year charts place non-leap years on a leap-year axis, so dates after Feb 28 shift by one day.
 - For cities east of UTC, the first local day of `FIRST_YEAR` is incomplete (its early hours fall in the previous UTC year) and is dropped, so that January and that year are also missing from the monthly and annual anomalies and their baselines.
 
 ## Data attribution
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). ERA5 reanalysis by the Copernicus Climate Change Service.
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). ERA5 reanalysis by the Copernicus Climate Change Service. Air quality from CAMS, the Copernicus Atmosphere Monitoring Service.
 
 This project was built with AI assistance.

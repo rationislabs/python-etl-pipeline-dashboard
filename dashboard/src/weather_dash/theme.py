@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 import plotly.graph_objects as go
 
@@ -54,6 +56,15 @@ SERIES = {
 CLIMATE_ORDER = ("tropical", "arid", "temperate", "continental", "polar edge")
 DASHES = ("solid", "dash", "dot", "dashdot", "longdash", "longdashdot")
 STATUS = {"complete": "#0ca30c", "partial": "#fab219", "failed": "#d03b3b"}
+# European Air Quality Index bands (European Environment Agency colours): (upper bound, label, colour)
+AQI_BANDS = (
+    (20, "Good", "#50f0e6"),
+    (40, "Fair", "#50ccaa"),
+    (60, "Moderate", "#f0e641"),
+    (80, "Poor", "#ff5050"),
+    (100, "Very poor", "#960032"),
+    (math.inf, "Extremely poor", "#7d2181"),
+)
 BLUE_RAMP = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
 
 
@@ -65,6 +76,10 @@ def diverging(mode: str) -> list[list]:
         [0.75, "#e66767"],
         [1.0, "#7e1414"],
     ]
+
+
+def aqi_band(value: float) -> tuple[str, str]:
+    return next((label, color) for upper, label, color in AQI_BANDS if value <= upper)
 
 
 def rgba(hex_color: str, alpha: float) -> str:

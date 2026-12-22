@@ -21,7 +21,7 @@ GOLD = (
     "extremes_annual",
     "distribution_decade",
 )
-PAGES = ("/", "/warming", "/seasonality", "/extremes", "/pipeline")
+PAGES = ("/", "/warming", "/seasonality", "/extremes", "/air-quality", "/pipeline")
 
 
 def compose_env(**extra: str) -> dict[str, str]:

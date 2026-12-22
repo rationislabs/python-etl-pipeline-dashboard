@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from weather_etl.air_quality import AIR_QUALITY, ingest_air_quality, last_fetched
 from weather_etl.config import City, Settings, active_cities, load_cities, load_settings
 from weather_etl.ingest import ingest_city_year, ingest_recent, plan_backfill, plan_previous_year
 from weather_etl.openmeteo import ArchiveClient
@@ -79,7 +80,22 @@ def ingest_recent_all(today: date | None = None, client=None, days: int = 14) ->
     return len(cities)
 
 
+def ingest_air_quality_all(today: date | None = None, client=None, days: int = 14) -> int:
+    """Every city's trailing air-quality window; a city already fetched today is skipped, so a
+    quota reschedule picks up where it stopped."""
+    settings, cities = _context()
+    today = today or today_utc()
+    done = {c for c, at in last_fetched(settings.lakehouse).items() if at.date() == today}
+    with contextlib.nullcontext(client) if client else _client(settings) as c:
+        for city in cities:
+            if city.id not in done:
+                ingest_air_quality(city, settings.lakehouse, c, today, days)
+    return len(cities)
+
+
 def refine(today: date | None = None, spark: SparkSession | None = None) -> dict[str, int]:
+    from delta.tables import DeltaTable
+
     from weather_etl.bronze import load_landing
     from weather_etl.dq import check_gold, check_silver_table, raise_on_hard_failures, write_results
     from weather_etl.gold import GOLD_TABLES, build_gold
@@ -124,6 +140,8 @@ def refine(today: date | None = None, spark: SparkSession | None = None) -> dict
             write_pipeline_stats(spark, root)
             for layer, name in [SILVER, *(("gold", n) for n in GOLD_TABLES)]:
                 vacuum(spark, table_path(root, layer, name))
+            if DeltaTable.isDeltaTable(spark, aq := table_path(root, *AIR_QUALITY)):
+                vacuum(spark, aq)  # one MERGE per city per run leaves dead files behind
         return counts
     finally:
         if owns_session:

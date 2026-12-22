@@ -123,7 +123,8 @@ def shell() -> html.Div:
                 children=[
                     "Weather data by ",
                     html.A("Open-Meteo.com", href="https://open-meteo.com/"),
-                    " (CC BY 4.0), ERA5 reanalysis (Copernicus Climate Change Service).",
+                    " (CC BY 4.0), ERA5 reanalysis (Copernicus Climate Change Service), air"
+                    " quality from CAMS (Copernicus Atmosphere Monitoring Service).",
                 ],
             ),
         ],

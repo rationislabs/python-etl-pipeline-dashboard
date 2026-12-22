@@ -13,7 +13,14 @@ app = Dash(
     compress=True,  # gzip: plotly.js alone is 4.8 MB uncompressed
 )
 
-from weather_dash.pages import extremes, overview, pipeline, seasonality, warming  # noqa: E402,F401
+from weather_dash.pages import (  # noqa: E402,F401
+    air_quality,
+    extremes,
+    overview,
+    pipeline,
+    seasonality,
+    warming,
+)
 
 app.layout = layout.shell
 app.clientside_callback(

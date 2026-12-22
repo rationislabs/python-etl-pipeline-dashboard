@@ -191,3 +191,60 @@ def test_dq_history_groups_by_outcome():
     )
     fig = figures.dq_history(dq, "light")
     assert [t.name for t in fig.data] == ["passed", "failed (soft)", "failed (hard)"]
+
+
+def aq_frame(hours=48, aqi=lambda i: float(i)):
+    start = pd.Timestamp("2026-12-01", tz="UTC")
+    return pd.DataFrame(
+        [
+            {
+                "city_id": c,
+                "ts_utc": start + pd.Timedelta(hours=i),
+                "pm2_5": 5.0,
+                "pm10": 9.0,
+                "nitrogen_dioxide": 20.0,
+                "ozone": 40.0,
+                "european_aqi": aqi(i),
+                "fetched_at": start,
+            }
+            for c in ("singapore", "vienna")
+            for i in range(hours)
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "value, band",
+    [(0, "Good"), (20, "Good"), (20.5, "Fair"), (55, "Moderate"), (80, "Poor"), (99, "Very poor")]
+    + [(140, "Extremely poor")],
+)
+def test_aqi_band(value, band):
+    assert theme.aqi_band(value)[0] == band
+
+
+def test_air_quality_kpis_show_the_latest_aqi_and_its_band():
+    aq = aq_frame()
+    aq.loc[aq.index[-1], "european_aqi"] = None  # newest hour without an AQI is skipped
+    kpis = figures.air_quality_kpis(aq, CITIES, ["vienna", "atlantis"])
+    assert [k["label"] for k in kpis] == ["Vienna"]
+    assert kpis[0]["value"] == "46" and kpis[0]["detail"].startswith("Moderate · 2 Dec 22:00")
+    assert kpis[0]["color"] == theme.aqi_band(46)[1]
+
+
+def test_air_quality_figure_one_panel_per_city_with_bands():
+    fig = figures.air_quality_figure(aq_frame(), CITIES, ["singapore", "vienna"], "light")
+    assert types(fig) == ["scatter", "scatter"]
+    assert fig.data[1].yaxis == "y2"  # each city its own row
+    assert len(fig.layout.shapes) == 2 * len(theme.AQI_BANDS)
+    assert "Moderate" in str(fig.data[1].customdata[46])
+
+
+def test_air_quality_figure_without_a_match_is_empty():
+    fig = figures.air_quality_figure(aq_frame(), CITIES, ["atlantis"], "dark", message="none")
+    assert fig.layout.annotations[0].text == "none"
+
+
+def test_pollutants_figure_four_lines():
+    fig = figures.pollutants_figure(aq_frame(), CITIES, "vienna", "dark")
+    assert [t.name for t in fig.data] == ["PM2.5", "PM10", "NO₂", "O₃"]
+    assert figures.pollutants_figure(aq_frame(), CITIES, "atlantis", "dark").layout.annotations

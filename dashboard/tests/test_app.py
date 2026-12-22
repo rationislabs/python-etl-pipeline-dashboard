@@ -9,9 +9,16 @@ def app_module(lake_env):
 
 
 def pages():
-    from weather_dash.pages import extremes, overview, pipeline, seasonality, warming
+    from weather_dash.pages import (
+        air_quality,
+        extremes,
+        overview,
+        pipeline,
+        seasonality,
+        warming,
+    )
 
-    return overview, warming, seasonality, extremes, pipeline
+    return overview, warming, seasonality, extremes, air_quality, pipeline
 
 
 def test_server_serves_index_and_layout(app_module):
@@ -36,12 +43,13 @@ def test_pages_registered(app_module):
         "/warming",
         "/seasonality",
         "/extremes",
+        "/air-quality",
         "/pipeline",
     ]
 
 
 def test_every_page_renders_with_empty_lakehouse(app_module):
-    overview, warming, seasonality, extremes, pipeline = pages()
+    overview, warming, seasonality, extremes, air_quality, pipeline = pages()
     for page in pages():
         page.layout()
     kpis, fig = overview.render("light")
@@ -55,12 +63,15 @@ def test_every_page_renders_with_empty_lakehouse(app_module):
     assert band.layout.annotations and heat.layout.annotations
     ext, ridge = extremes.render("light", ["vienna"], [2000, 2005], "vienna")
     assert ext.layout.annotations and ridge.layout.annotations
+    kpis, aqi, pollutants = air_quality.render("light", ["vienna"], "vienna")
+    assert kpis == [] and aqi.layout.annotations[0].text.startswith("No air-quality data yet")
+    assert pollutants.layout.annotations
     grid, dq, stats = pipeline.render("light", 0)
     assert dq.layout.annotations
 
 
 def test_pages_render_data(app_module, gold_lake):
-    overview, warming, seasonality, extremes, pipeline = pages()
+    overview, warming, seasonality, extremes, air_quality, pipeline = pages()
     kpis, fig = overview.render("light")
     assert len(kpis) == 3 and fig.data[0].type == "scattergeo"
     assert warming.render("dark", ["vienna", "london"], [2000, 2005]).data[-1].type == "heatmap"
@@ -68,6 +79,8 @@ def test_pages_render_data(app_module, gold_lake):
     assert band.data[-1].name == "2004" and heat.data[0].type == "heatmap"
     ext, ridge = extremes.render("light", ["vienna"], [2000, 2005], "vienna")
     assert len(ext.data) == 3 and len(ridge.data) == 4
+    kpis, aqi, pollutants = air_quality.render("dark", ["vienna", "london"], "london")
+    assert len(kpis) == 2 and len(aqi.data) == 2 and len(pollutants.data) == 4
     grid, dq, stats = pipeline.render("light", 1)
     assert grid.data[0].type == "heatmap"
     assert [t.name for t in dq.data] == ["passed", "failed (soft)"]
@@ -75,7 +88,7 @@ def test_pages_render_data(app_module, gold_lake):
 
 
 def test_seasonality_layout_offers_data_years(app_module, gold_lake):
-    _, _, seasonality, _, _ = pages()
+    _, _, seasonality, _, _, _ = pages()
     assert "2004" in str(seasonality.layout())
 
 
@@ -107,8 +120,9 @@ def test_assets_are_compressed(app_module):
 def test_callbacks_survive_values_the_layout_never_offers(app_module, gold_lake):
     # Dash does not check a dropdown's value against its options: a stale URL, an old
     # browser tab or a crafted request can send anything.
-    overview, warming, seasonality, extremes, pipeline = pages()
+    overview, warming, seasonality, extremes, air_quality, pipeline = pages()
     assert warming.render("dark", ["atlantis", "vienna"], None) is not None
+    assert all(f is not None for f in air_quality.render("dark", ["atlantis"], "atlantis"))
     assert warming.render("dark", None, [2000, 2005]) is not None
     ext, ridge = extremes.render("light", ["atlantis"], None, "atlantis")
     assert ext is not None and ridge is not None

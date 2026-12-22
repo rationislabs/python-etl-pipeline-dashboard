@@ -19,12 +19,13 @@ def test_no_import_errors(bag):
 
 def test_backfill_shape(bag):
     dag = bag.dags["backfill_era5"]
-    assert {t.task_id for t in dag.tasks} == {"plan", "ingest", "refine"}
+    assert {t.task_id for t in dag.tasks} == {"plan", "ingest", "ingest_air_quality", "refine"}
     assert dag.schedule is None and dag.max_active_runs == 1
     ingest, refine = dag.get_task("ingest"), dag.get_task("refine")
     assert ingest.pool == "open_meteo"
     assert refine.pool == "spark_jobs" and refine.trigger_rule == "all_done"
-    assert "ingest" in refine.upstream_task_ids
+    assert refine.upstream_task_ids == {"ingest", "ingest_air_quality"}
+    assert dag.get_task("ingest_air_quality").pool == "open_meteo"
     assert "plan" in ingest.upstream_task_ids
 
 
@@ -35,12 +36,15 @@ def test_daily_shape(bag):
         "plan_previous_year",
         "ingest",
         "ingest_recent",
+        "ingest_air_quality",
         "refine",
     }
     assert dag.schedule == "0 6 * * *"
     refine = dag.get_task("refine")
-    assert refine.upstream_task_ids == {"ingest", "ingest_recent"}
+    assert refine.upstream_task_ids == {"ingest", "ingest_recent", "ingest_air_quality"}
     assert dag.get_task("ingest_recent").pool == "open_meteo"
+    assert dag.get_task("ingest_air_quality").pool == "open_meteo"
+    assert dag.get_task("ingest_air_quality").upstream_task_ids == {"backfill_started"}
     assert dag.get_task("plan_previous_year").upstream_task_ids == {"backfill_started"}
     assert "backfill_started" in dag.get_task("ingest_recent").upstream_task_ids
 

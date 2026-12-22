@@ -1,4 +1,4 @@
-"""Open-Meteo historical (ERA5) archive client with retry and quota handling."""
+"""Open-Meteo client (ERA5 archive, air quality) with retry and quota handling."""
 
 from __future__ import annotations
 
@@ -24,6 +24,14 @@ HOURLY_VARS: tuple[str, ...] = (
     "wind_speed_10m",
     "wind_direction_10m",
     "wind_gusts_10m",
+)
+AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+AIR_QUALITY_VARS: tuple[str, ...] = (
+    "pm2_5",
+    "pm10",
+    "nitrogen_dioxide",
+    "ozone",
+    "european_aqi",
 )
 
 
@@ -92,14 +100,30 @@ class ArchiveClient:
         self.close()
 
     def fetch_hourly(self, lat: float, lon: float, start: date, end: date) -> FetchResult:
-        weight = call_weight(len(HOURLY_VARS), start, end)
+        return self._fetch(ARCHIVE_URL, HOURLY_VARS, lat, lon, start, end, models="era5")
+
+    def fetch_air_quality(self, lat: float, lon: float, start: date, end: date) -> FetchResult:
+        """CAMS analysis/forecast; the same free-tier quota (and local budget) as the archive."""
+        return self._fetch(AIR_QUALITY_URL, AIR_QUALITY_VARS, lat, lon, start, end)
+
+    def _fetch(
+        self,
+        url: str,
+        variables: tuple[str, ...],
+        lat: float,
+        lon: float,
+        start: date,
+        end: date,
+        **extra,
+    ) -> FetchResult:
+        weight = call_weight(len(variables), start, end)
         params = {
             "latitude": lat,
             "longitude": lon,
             "start_date": start.isoformat(),
             "end_date": end.isoformat(),
-            "hourly": ",".join(HOURLY_VARS),
-            "models": "era5",
+            "hourly": ",".join(variables),
+            **extra,
             "timezone": "UTC",
         }
         last = "no attempt made"
@@ -107,7 +131,7 @@ class ArchiveClient:
             if self._budget is not None:
                 self._budget.acquire(weight)
             try:
-                resp = self._http.get(ARCHIVE_URL, params=params)
+                resp = self._http.get(url, params=params)
             except httpx.TransportError as e:
                 last = f"transport error: {e}"
             else:

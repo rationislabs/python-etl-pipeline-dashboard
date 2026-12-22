@@ -95,13 +95,26 @@ def test_backfill_end_to_end_offline(spark, env, fake_client):
 @pytest.mark.spark
 def test_refine_with_recent_data_only_succeeds(spark, env, fake_client):
     assert pipeline.ingest_recent_all(today=TODAY, client=fake_client) == 1
+    assert pipeline.ingest_air_quality_all(today=TODAY, client=fake_client) == 1
     counts = pipeline.refine(today=TODAY, spark=spark)
+    stats = DeltaTable(table_path(env, "ops", "pipeline_stats")).to_pandas()
+    assert stats[stats.table_name == "air_quality_hourly"].row_count.iloc[0] == 14 * 24
     assert counts["gold_daily_city"] > 0
     assert counts["gold_anomaly_annual"] == 0
     dq = DeltaTable(table_path(env, "ops", "dq_results")).to_pandas()
     assert dq[dq.severity == "hard"].passed.all()
     soft = dq[(dq.check_name == "row_count_gt_0") & (dq.table_name == "gold.anomaly_annual")]
     assert not soft.passed.iloc[0]
+
+
+def test_ingest_air_quality_all_skips_cities_already_fetched_today(env, fake_client):
+    from weather_etl.air_quality import read_air_quality
+
+    today = datetime.now(UTC).date()  # the fake stamps fetches with the real clock
+    assert pipeline.ingest_air_quality_all(today=today, client=fake_client) == 1
+    assert pipeline.ingest_air_quality_all(today=today, client=fake_client) == 1
+    assert len(fake_client.aq_calls) == 1  # a quota reschedule does not refetch done cities
+    assert len(read_air_quality(env)) == 14 * 24
 
 
 def test_backfill_started(env, fake_client):

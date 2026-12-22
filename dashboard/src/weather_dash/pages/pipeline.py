@@ -62,7 +62,7 @@ def render(theme, _tick):
     return grid, dq, _stats_table(lake.table("ops", "pipeline_stats"))
 
 
-dash.register_page(__name__, path="/pipeline", name="Pipeline health", order=4, layout=layout)
+dash.register_page(__name__, path="/pipeline", name="Pipeline health", order=5, layout=layout)
 callback(
     Output("pl-grid", "figure"),
     Output("pl-dq", "figure"),
