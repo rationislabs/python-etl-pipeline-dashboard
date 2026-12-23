@@ -17,3 +17,5 @@ opentelemetry-exporter-prometheus==0.66b2
 dnspython==2.9.2
 # PYSEC-2026-4396 in apache-airflow-providers-smtp 3.0.4.
 apache-airflow-providers-smtp==3.2.2
+# CVE-2026-112307 in sqlparse 0.6.0.
+sqlparse==0.6.1
