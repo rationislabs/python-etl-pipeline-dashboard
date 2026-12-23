@@ -49,6 +49,9 @@ jobs:
       # Airflow comes from its constraints file, not uv.lock: audit what the image holds.
       - run: |
           docker compose run --rm --no-deps -T airflow-scheduler pip list --format=freeze > "$RUNNER_TEMP/airflow.txt"
-          uvx pip-audit==2.10.1 --disable-pip --no-deps -r "$RUNNER_TEMP/airflow.txt"
+          # CVE-2026-107474 (GHSA-59x3-x3hh-x23q): the connections API returns the apprise provider's
+          # "config" extra in cleartext. The apprise provider is not installed here; fixed in Airflow 3.4.0.
+          # Drop the ignore when the image moves to Airflow 3.4.
+          uvx pip-audit==2.10.1 --disable-pip --no-deps -r "$RUNNER_TEMP/airflow.txt" --ignore-vuln CVE-2026-107474
         env:
           LOCAL_UID: "1001"
